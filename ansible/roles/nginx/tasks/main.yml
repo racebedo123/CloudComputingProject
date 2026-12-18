@@ -1,0 +1,41 @@
+# Nginx, using the web container's config with the API VM's address filled in.
+
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+
+- name: Remove the default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Install the site config
+  ansible.builtin.copy:
+    content: "{{ lookup('file', repo_root ~ '/frontend/nginx/default.conf.template') | replace('${API_UPSTREAM}', api_ip ~ ':' ~ api_port) }}\n"
+    dest: /etc/nginx/conf.d/expense.conf
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Copy the frontend files
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/frontend/{{ item }}"
+    dest: /usr/share/nginx/html/
+    mode: "0644"
+  loop: [index.html, app.js, style.css]
+
+- name: Check the Nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Start Nginx on boot
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Firewall - web port open to everyone
+  community.general.ufw:
+    rule: allow
+    to_port: "{{ web_port | string }}"
+    proto: tcp

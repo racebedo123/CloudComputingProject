@@ -1,0 +1,38 @@
+# Sets up the VM version, one tier per host: local VMs (vagrant up) or EC2 (aws/ec2_up.sh).
+
+- name: Check required secrets
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Passwords must be passed in as extra vars
+      ansible.builtin.assert:
+        that:
+          - db_password is defined and db_password | length > 0
+          - redis_password is defined and redis_password | length > 0
+        fail_msg: "Pass db_password and redis_password (vagrant reads them from .env)."
+        quiet: true
+
+- name: Baseline for every VM
+  hosts: all
+  become: true
+  roles: [common]
+
+- name: Database tier
+  hosts: db
+  become: true
+  roles: [postgres]
+
+- name: Cache tier
+  hosts: cache
+  become: true
+  roles: [redis]
+
+- name: API tier
+  hosts: api
+  become: true
+  roles: [api]
+
+- name: Web tier
+  hosts: web
+  become: true
+  roles: [nginx]

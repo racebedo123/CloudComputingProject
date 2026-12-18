@@ -1,0 +1,20 @@
+# Settings shared by the local VMs and EC2. Hosts and IPs are in inventories/.
+# The passwords are passed in when the playbook runs, never stored here.
+
+repo_root: "{{ playbook_dir }}/.."
+
+db_name: expenses
+db_user: expense
+db_port: 5432
+redis_port: 6379
+redis_maxmemory: 64mb
+api_port: 8000
+web_port: 8080
+gunicorn_workers: 3
+cache_enabled: true
+
+# Each tier finds the others through the inventory.
+web_ip: "{{ hostvars[groups['web'][0]].private_ip }}"
+api_ip: "{{ hostvars[groups['api'][0]].private_ip }}"
+db_ip: "{{ hostvars[groups['db'][0]].private_ip }}"
+cache_ip: "{{ hostvars[groups['cache'][0]].private_ip }}"

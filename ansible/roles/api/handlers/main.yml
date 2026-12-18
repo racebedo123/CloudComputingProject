@@ -1,0 +1,5 @@
+- name: Restart expense-api
+  ansible.builtin.systemd:
+    name: expense-api
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,34 @@
+# Redis with the container's settings: a password and a 64 MB limit.
+
+- name: Install Redis
+  ansible.builtin.apt:
+    name: redis-server
+
+- name: Configure Redis
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^#?\s*bind ', line: "bind 127.0.0.1 {{ private_ip }}" }
+    - { regexp: '^#?\s*protected-mode ', line: "protected-mode yes" }
+    - { regexp: '^#?\s*requirepass ', line: "requirepass {{ redis_password }}" }
+    - { regexp: '^#?\s*maxmemory ', line: "maxmemory {{ redis_maxmemory }}" }
+    - { regexp: '^#?\s*maxmemory-policy ', line: "maxmemory-policy allkeys-lru" }
+  loop_control:
+    label: "{{ item.regexp }}"
+  no_log: true   # hides the password from the output
+  notify: Restart redis
+
+- name: Start Redis on boot
+  ansible.builtin.service:
+    name: redis-server
+    state: started
+    enabled: true
+
+- name: Firewall - Redis from the API host only
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ api_ip }}"
+    to_port: "{{ redis_port | string }}"
+    proto: tcp

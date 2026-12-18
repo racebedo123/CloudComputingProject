@@ -1,0 +1,3 @@
+-r requirements.txt
+# Loads .env for `flask run`. Deployments set the variables directly.
+python-dotenv==1.0.1

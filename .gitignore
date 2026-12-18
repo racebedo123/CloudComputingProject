@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets
+.env
+*.pem
+
+# Vagrant VM files
+.vagrant/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local notes (plan, proposal)
+docs/
+
+# SSH host keys saved by the AWS scripts
+aws/.known_hosts

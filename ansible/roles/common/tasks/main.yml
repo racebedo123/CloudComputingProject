@@ -1,0 +1,16 @@
+- name: Install base packages
+  ansible.builtin.apt:
+    name: [ufw, acl, ca-certificates]   # acl lets Ansible run tasks as the postgres user
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Firewall - allow SSH before enabling
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+
+- name: Firewall - deny all other incoming traffic by default
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

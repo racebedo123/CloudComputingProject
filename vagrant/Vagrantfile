@@ -1,0 +1,81 @@
+# VM version: one Ubuntu 24.04 VM per tier, set up by the same Ansible roles as EC2.
+#
+#   web   192.168.60.10  Nginx (open http://localhost:8081)
+#   api   192.168.60.11  Flask + Gunicorn
+#   db    192.168.60.12  PostgreSQL 16
+#   cache 192.168.60.13  Redis
+#
+# Ansible runs inside each VM, so it doesn't need to be installed on the host.
+
+REPO_ROOT = File.expand_path("..", __dir__)
+
+# Read the passwords from the same .env file the containers use.
+def load_env(path)
+  abort "Missing #{path}: copy .env.example to .env and set the passwords." unless File.exist?(path)
+  File.readlines(path).each_with_object({}) do |line, env|
+    line = line.strip
+    next if line.empty? || line.start_with?("#") || !line.include?("=")
+    key, value = line.split("=", 2)
+    env[key.strip] = value.strip
+  end
+end
+ENV_FILE = load_env(File.join(REPO_ROOT, ".env"))
+
+# Data tiers first, so each tier's dependencies are running before it starts.
+VMS = [
+  { name: "db",    ip: "192.168.60.12", memory: 1024 },
+  { name: "cache", ip: "192.168.60.13", memory: 512 },
+  { name: "api",   ip: "192.168.60.11", memory: 1024 },
+  { name: "web",   ip: "192.168.60.10", memory: 512, host_port: 8081 },
+]
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.synced_folder REPO_ROOT, "/vagrant"
+
+  config.vm.provider "vmware_desktop" do |v|
+    v.gui = false
+    v.linked_clone = true   # the VMs share one base disk, so they're faster and smaller
+    v.vmx["numvcpus"] = "1"
+  end
+
+  VMS.each do |vm|
+    config.vm.define vm[:name] do |node|
+      node.vm.hostname = vm[:name]
+      node.vm.network "private_network", ip: vm[:ip]
+      # Use a port forward, since Windows often can't reach the private IPs.
+      # 8081 leaves 8080 free for the Docker version.
+      if vm[:host_port]
+        node.vm.network "forwarded_port", guest: 8080, host: vm[:host_port], host_ip: "127.0.0.1"
+      end
+      node.vm.provider("vmware_desktop") { |v| v.vmx["memsize"] = vm[:memory].to_s }
+
+      # Install Ansible, then copy the repo out of the shared folder: VMware marks shared
+      # files as executable and world-writable, which Ansible won't use. .env stays behind.
+      node.vm.provision "prepare", type: "shell", inline: <<~SH
+        set -e
+        if ! command -v ansible-playbook >/dev/null || ! command -v rsync >/dev/null; then
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ansible rsync
+        fi
+        rsync -a --delete --chmod=D755,F644 \
+          --exclude .git --exclude .venv --exclude .env --exclude .vagrant \
+          --exclude __pycache__ --exclude .pytest_cache \
+          /vagrant/ /opt/expense-src/
+      SH
+
+      node.vm.provision "ansible", type: "ansible_local" do |ansible|
+        ansible.install = false
+        ansible.provisioning_path = "/opt/expense-src/ansible"
+        ansible.playbook = "site.yml"
+        ansible.inventory_path = "inventories/local/hosts.yml"
+        ansible.limit = vm[:name]   # each VM sets up only itself
+        ansible.compatibility_mode = "2.0"
+        ansible.extra_vars = {
+          db_password: ENV_FILE.fetch("POSTGRES_PASSWORD"),
+          redis_password: ENV_FILE.fetch("REDIS_PASSWORD"),
+        }
+      end
+    end
+  end
+end

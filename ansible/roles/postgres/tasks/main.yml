@@ -1,0 +1,71 @@
+# PostgreSQL 16, the same version as the container.
+
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name: [postgresql, python3-psycopg2]
+
+- name: Find the installed PostgreSQL version
+  ansible.builtin.command: ls /etc/postgresql
+  register: pg_versions
+  changed_when: false
+
+- name: Set config directory
+  ansible.builtin.set_fact:
+    pg_conf_dir: "/etc/postgresql/{{ pg_versions.stdout_lines | last }}/main"
+
+- name: Listen on localhost and the private network only
+  ansible.builtin.lineinfile:
+    path: "{{ pg_conf_dir }}/postgresql.conf"
+    regexp: "^#?listen_addresses"
+    line: "listen_addresses = 'localhost,{{ private_ip }}'"
+  notify: Restart postgresql
+
+- name: Allow only the API host to log in over the network
+  ansible.builtin.lineinfile:
+    path: "{{ pg_conf_dir }}/pg_hba.conf"
+    line: "host    {{ db_name }}    {{ db_user }}    {{ api_ip }}/32    scram-sha-256"
+  notify: Restart postgresql
+
+- name: Apply config changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the application user
+  become_user: postgres
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+  no_log: true
+
+- name: Create the database
+  become_user: postgres
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
+
+- name: Copy schema and seed files
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/db/"
+    dest: /opt/expense-db/
+    mode: "0644"
+
+- name: Check whether the schema exists
+  become_user: postgres
+  ansible.builtin.command: psql -d {{ db_name }} -tAc "SELECT to_regclass('public.expenses') IS NOT NULL"
+  register: schema_exists
+  changed_when: false
+
+- name: Create tables and load sample data (first run only)
+  become_user: postgres
+  ansible.builtin.command: >
+    psql -d {{ db_name }} -v ON_ERROR_STOP=1
+    -c "SET ROLE {{ db_user }}"
+    -f /opt/expense-db/01_schema.sql
+    -f /opt/expense-db/02_seed.sql
+  when: schema_exists.stdout != "t"
+
+- name: Firewall - PostgreSQL from the API host only
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ api_ip }}"
+    to_port: "{{ db_port | string }}"
+    proto: tcp

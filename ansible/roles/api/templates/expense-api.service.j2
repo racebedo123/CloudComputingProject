@@ -1,0 +1,24 @@
+# Managed by Ansible.
+[Unit]
+Description=Expense tracker API (Gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=appuser
+Group=appuser
+WorkingDirectory=/opt/expense-api
+EnvironmentFile=/etc/default/expense-api
+ExecStart=/opt/expense-api/venv/bin/gunicorn -c gunicorn.conf.py wsgi:app
+Restart=on-failure
+RestartSec=2
+
+# Security and memory limits, like the container's
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
