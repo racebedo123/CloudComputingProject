@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Container version on AWS: images in ECR, each tier as an ECS Fargate service.
-# Safe to re-run: rebuilds the images and redeploys.
-#
-# How it maps to docker-compose.yml:
-#   networks + service names -> security groups + Service Connect
-#   pgdata volume            -> EFS
-#   .env passwords           -> encrypted SSM parameters
+# Container version on AWS
 source "$(dirname "$0")/lib.sh"
 load_env
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# VM version on AWS: one EC2 instance per tier, set up by the same Ansible roles
-# as the local VMs. Safe to re-run.
+# VM version on AWS
 source "$(dirname "$0")/lib.sh"
 load_env
 
