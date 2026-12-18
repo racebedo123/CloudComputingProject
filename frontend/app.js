@@ -34,8 +34,6 @@ function query(params) {
   return s ? `?${s}` : "";
 }
 
-// ---------- loading ----------
-
 async function loadCategories() {
   categories = await (await api("/categories")).json();
   const options = categories.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
@@ -93,8 +91,6 @@ async function refresh() {
     $("form-error").textContent = err.message;
   }
 }
-
-// ---------- form ----------
 
 function resetForm() {
   $("expense-form").reset();
@@ -161,8 +157,6 @@ function localToday() {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-
-// ---------- start ----------
 
 document.addEventListener("DOMContentLoaded", async () => {
   $("expense-form").addEventListener("submit", submitForm);

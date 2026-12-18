@@ -2,7 +2,7 @@
 # Everything is tagged Project=expense-tracker so teardown.sh can find it.
 
 set -euo pipefail
-export MSYS_NO_PATHCONV=1   # stop Git Bash rewriting arguments like /aws/service/...
+export MSYS_NO_PATHCONV=1
 export AWS_PAGER=""
 
 REGION="${AWS_REGION:-$(aws configure get region 2>/dev/null || true)}"
@@ -84,7 +84,7 @@ ensure_network() {
   SUBNET_B="$(ensure_subnet "$SUBNET_B_CIDR" "${azs[1]}" "$PROJECT-public-b")"
 }
 
-ensure_subnet() {   # cidr az name -> subnet id
+ensure_subnet() {
   local id
   id="$(aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VPC_ID" "Name=cidr-block,Values=$1" \
     --query 'Subnets[0].SubnetId' --output text)"
@@ -99,7 +99,7 @@ ensure_subnet() {   # cidr az name -> subnet id
 }
 
 # --- Security groups ---
-ensure_sg() {   # name description -> group id
+ensure_sg() {
   local id
   id="$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=$1" \
     --query 'SecurityGroups[0].GroupId' --output text)"
@@ -110,7 +110,7 @@ ensure_sg() {   # name description -> group id
   echo "$id"
 }
 
-allow() {   # group-id port source (a CIDR or a group id). Skips rules that already exist.
+allow() {
   local perm out
   case "$3" in
     sg-*) perm="IpProtocol=tcp,FromPort=$2,ToPort=$2,UserIdGroupPairs=[{GroupId=$3}]" ;;

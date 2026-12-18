@@ -64,7 +64,6 @@ for img in web:frontend api:api db:db; do
     aws ecr create-repository --repository-name "$name" --image-scanning-configuration scanOnPush=true \
       --tags "Key=Project,Value=$PROJECT" >/dev/null
   fi
-  # Relative path, since docker.exe on Windows can't read paths like /c/Users/...
   (cd "$REPO_ROOT" && docker build -q --platform linux/amd64 -t "$REGISTRY/$name:latest" "$dir")
   docker push -q "$REGISTRY/$name:latest"
 done
@@ -120,7 +119,7 @@ done
 logs() {
   echo "{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"$LOG_GROUP\",\"awslogs-region\":\"$AWS_DEFAULT_REGION\",\"awslogs-stream-prefix\":\"$1\"}}"
 }
-register() {   # tier container-json [volumes-json]
+register() {
   aws ecs register-task-definition --cli-input-json "{
     \"family\": \"$PROJECT-$1\",
     \"networkMode\": \"awsvpc\",
@@ -198,7 +197,6 @@ for tier in $TIERS; do
       --force-new-deployment >/dev/null
   else
     log "Creating service $tier"
-    # Never run two db copies at once: they would share one data directory.
     deploy_cfg='maximumPercent=200,minimumHealthyPercent=100'
     [ "$tier" = db ] && deploy_cfg='maximumPercent=100,minimumHealthyPercent=0'
     aws ecs create-service --cluster "$CLUSTER" --service-name "$tier" \

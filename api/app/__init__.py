@@ -16,7 +16,6 @@ def create_app(config=None):
     """Build the Flask app. All settings come from environment variables."""
     app = Flask(__name__, static_folder=None)
     app.config.update(
-        # No default, because the URL contains the password.
         DATABASE_URL=os.environ.get("DATABASE_URL"),
         REDIS_URL=os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"),
         CACHE_ENABLED=_env_bool("CACHE_ENABLED", "true"),

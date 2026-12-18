@@ -13,7 +13,7 @@ api = Blueprint("api", __name__)
 
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 MAX_NOTE_LENGTH = 500
-MAX_AMOUNT = Decimal("99999999.99")  # NUMERIC(10, 2)
+MAX_AMOUNT = Decimal("99999999.99")
 
 EXPENSE_SELECT = """
     SELECT e.id, e.amount, e.category_id, c.name AS category, e.spent_on, e.note
@@ -22,10 +22,7 @@ EXPENSE_SELECT = """
 """
 
 
-# ---------- helpers ----------
-
 def _month_range(month):
-    """'2026-03' -> (date(2026, 3, 1), date(2026, 4, 1))."""
     if not MONTH_RE.match(month):
         abort(400, description="month must look like YYYY-MM")
     year, mon = (int(p) for p in month.split("-"))
@@ -108,8 +105,6 @@ def _fetch_expense(conn, expense_id):
     return conn.execute(EXPENSE_SELECT + " WHERE e.id = %s", (expense_id,)).fetchone()
 
 
-# ---------- health ----------
-
 @api.get("/health")
 def health():
     """200 when PostgreSQL and Redis are both reachable, otherwise 503."""
@@ -131,16 +126,12 @@ def health():
     return jsonify(status), 200 if healthy else 503
 
 
-# ---------- categories ----------
-
 @api.get("/categories")
 def list_categories():
     with get_pool().connection() as conn:
         rows = conn.execute("SELECT id, name FROM categories ORDER BY name").fetchall()
     return jsonify(rows)
 
-
-# ---------- expenses ----------
 
 @api.get("/expenses")
 def list_expenses():
@@ -222,8 +213,6 @@ def delete_expense(expense_id):
     return "", 204
 
 
-# ---------- dashboard summary (cached) ----------
-
 def _build_summary(month):
     """Totals by category (for one month, or all time) and by month (last 12 months)."""
     if month:
@@ -272,7 +261,7 @@ def _build_summary(month):
 def summary():
     month = request.args.get("month") or None
     if month:
-        _month_range(month)  # validate before touching the cache
+        _month_range(month)
     key = f"{cache.SUMMARY_PREFIX}{month or 'all'}"
 
     data = cache.get_json(key)
